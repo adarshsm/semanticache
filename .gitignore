@@ -12,3 +12,4 @@ env/
 .coverage
 htmlcov/
 *.egg
+.internal_docs/
