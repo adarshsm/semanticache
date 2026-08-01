@@ -3,7 +3,7 @@ Basic usage example — no LLM API key required.
 Demonstrates cache hits with a fake LLM.
 """
 
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 # ── Setup ────────────────────────────────────────────────────────────────────
 # threshold=0.92 means prompts must be at least 92% semantically similar

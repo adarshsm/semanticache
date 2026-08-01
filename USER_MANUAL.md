@@ -20,7 +20,12 @@
 
 ## What is semanticache?
 
-**semanticache** is a Python library that reduces your LLM API costs by 40–70% using intelligent caching.
+**semanticache** is a Python library that cuts LLM API costs by serving responses to
+questions you have already answered, even when they are worded differently.
+
+How much it saves depends on how repetitive your traffic is. On the project's own
+[benchmark](BENCHMARKS.md) it avoids 47% of API calls; on workloads of genuinely unique
+prompts it saves very little.
 
 ### The Problem
 
@@ -39,21 +44,32 @@ ask("Explain Python")            # ❌ miss → $0.001 API call
 semanticache uses AI embeddings to find *semantically similar* prompts:
 
 ```python
-# semanticache
+# semanticache at threshold=0.85
 ask("What is Python?")           # ❌ miss → $0.001 API call
-ask("Tell me about Python")      # ✅ HIT! (94% similar) → $0
-ask("Explain Python")            # ✅ HIT! (91% similar) → $0
-# Total: 1 API call, $0.001 (67% savings!)
+ask("Tell me about Python")      # ✅ HIT (0.888 similar) → $0
+ask("Explain Python")            # ❌ miss (0.814) → $0.001 API call
+# Total: 2 API calls instead of 3
 ```
 
-### Real Cost Savings
+Those similarity values are measured, and they illustrate the core trade-off: "Explain
+Python" is obviously the same question to a human, but MiniLM scores it 0.814 — below the
+0.85 threshold. Lower the threshold to catch it, and you increase the risk of serving a
+cached answer to a question that only *looks* similar.
 
-| Scenario | Requests/Day | Cost/Month | Savings |
-|----------|--------------|------------|---------|
-| No cache | 10,000 | $45 | — |
-| **semanticache (70% hit rate)** | **3,000** | **$13.50** | **$31.50** |
+At the default threshold of **0.92, none of these would hit.** Pick your threshold
+deliberately; see [Threshold Tuning](#threshold-tuning).
 
-**At scale:** If you're spending $1,000/month on OpenAI, you could save $600–700/month.
+### Cost Savings
+
+Savings are directly proportional to the share of API calls avoided. On the project
+benchmark that ranges from 8.3% (threshold 0.95) to 46.7% (threshold 0.85).
+
+Applying a measured hit rate to your own spend is straightforward — but *your* hit rate is
+the number that matters, and it is workload-specific. Measure it before budgeting on it:
+
+```python
+cache.stats   # {'hits': ..., 'misses': ..., 'hit_rate': ...}
+```
 
 ---
 
@@ -73,7 +89,7 @@ python3 --version
 **Option A: Local embeddings (recommended — no API key needed)**
 
 ```bash
-pip install semanticache[local]
+pip install semanticache-py[local]
 ```
 
 This downloads a small AI model (~500MB) that runs on your computer. No API key required, completely free.
@@ -81,7 +97,7 @@ This downloads a small AI model (~500MB) that runs on your computer. No API key 
 **Option B: OpenAI embeddings (best quality, requires API key)**
 
 ```bash
-pip install semanticache[openai]
+pip install semanticache-py[openai]
 ```
 
 This uses OpenAI's embedding API (~$0.00002 per request). You need an OpenAI API key.
@@ -89,13 +105,13 @@ This uses OpenAI's embedding API (~$0.00002 per request). You need an OpenAI API
 **Option C: Both**
 
 ```bash
-pip install semanticache[all]
+pip install semanticache-py[all]
 ```
 
 ### Step 3: Verify Installation
 
 ```bash
-python3 -c "from semanticache import SemanticCache; print('✅ Installed successfully!')"
+python3 -c "from semanticache_py import SemanticCache; print('✅ Installed successfully!')"
 ```
 
 ---
@@ -107,7 +123,7 @@ python3 -c "from semanticache import SemanticCache; print('✅ Installed success
 Create a file `my_first_cache.py`:
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 # Create cache (uses free local embeddings by default)
 cache = SemanticCache(threshold=0.92)
@@ -171,14 +187,14 @@ Notice: Call 2 didn't trigger the LLM! That's a cache hit. 🎯
 
 **Prerequisites:**
 - OpenAI API key: Get one at https://platform.openai.com/api-keys
-- Install: `pip install openai semanticache[local]`
+- Install: `pip install openai semanticache-py[local]`
 
 Create `openai_example.py`:
 
 ```python
 import os
 from openai import OpenAI
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 # Set up OpenAI client
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
@@ -221,14 +237,14 @@ python3 openai_example.py
 
 **Prerequisites:**
 - Anthropic API key: Get one at https://console.anthropic.com/
-- Install: `pip install anthropic semanticache[local]`
+- Install: `pip install anthropic semanticache-py[local]`
 
 Create `claude_example.py`:
 
 ```python
 import os
 from anthropic import Anthropic
-from semanticache import SemanticCache, SQLiteStorage
+from semanticache_py import SemanticCache, SQLiteStorage
 
 # Set up Anthropic client
 client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
@@ -273,7 +289,7 @@ The cache in Example 3 uses SQLite storage. This means:
 3. Run it again → **cache is still there!**
 
 ```python
-from semanticache import SemanticCache, SQLiteStorage
+from semanticache_py import SemanticCache, SQLiteStorage
 
 cache = SemanticCache(
     storage=SQLiteStorage("my_cache.db")  # Persistent storage
@@ -329,7 +345,7 @@ print(cache.stats)
 **Option 1: SentenceTransformerBackend (default)**
 
 ```python
-from semanticache import SemanticCache, SentenceTransformerBackend
+from semanticache_py import SemanticCache, SentenceTransformerBackend
 
 cache = SemanticCache(
     embedding_backend=SentenceTransformerBackend(
@@ -346,7 +362,7 @@ cache = SemanticCache(
 **Option 2: OpenAIEmbeddingBackend**
 
 ```python
-from semanticache import SemanticCache, OpenAIEmbeddingBackend
+from semanticache_py import SemanticCache, OpenAIEmbeddingBackend
 
 cache = SemanticCache(
     embedding_backend=OpenAIEmbeddingBackend(
@@ -371,7 +387,7 @@ cache = SemanticCache(
 **Option 1: InMemoryStorage (default)**
 
 ```python
-from semanticache import SemanticCache, InMemoryStorage
+from semanticache_py import SemanticCache, InMemoryStorage
 
 cache = SemanticCache(storage=InMemoryStorage())
 ```
@@ -383,7 +399,7 @@ cache = SemanticCache(storage=InMemoryStorage())
 **Option 2: SQLiteStorage (recommended for production)**
 
 ```python
-from semanticache import SemanticCache, SQLiteStorage
+from semanticache_py import SemanticCache, SQLiteStorage
 
 cache = SemanticCache(
     storage=SQLiteStorage("~/.cache/my_app.db")
@@ -486,12 +502,12 @@ Returns dictionary with cache statistics.
 
 **Error:**
 ```
-ImportError: No module named 'semanticache'
+ImportError: No module named 'semanticache_py'
 ```
 
 **Solution:**
 ```bash
-pip install semanticache[local]
+pip install semanticache-py[local]
 ```
 
 ### Issue 2: sentence-transformers Not Found
@@ -508,7 +524,7 @@ pip install sentence-transformers
 
 Or use OpenAI embeddings instead:
 ```python
-from semanticache import OpenAIEmbeddingBackend
+from semanticache_py import OpenAIEmbeddingBackend
 cache = SemanticCache(embedding_backend=OpenAIEmbeddingBackend())
 ```
 
@@ -556,7 +572,7 @@ cache = SemanticCache(threshold=0.95)  # Was 0.92
 Or inspect similarities:
 
 ```python
-from semanticache.exceptions import CacheMissError
+from semanticache_py.exceptions import CacheMissError
 
 try:
     response, similarity = cache.lookup("What is Java?")
@@ -574,7 +590,7 @@ except CacheMissError:
 **Solution:** Use SQLite storage
 
 ```python
-from semanticache import SQLiteStorage
+from semanticache_py import SQLiteStorage
 
 cache = SemanticCache(
     storage=SQLiteStorage("my_cache.db")  # Persistent!
@@ -592,7 +608,7 @@ cache = SemanticCache(
 1. **Wait for the download to finish** (only happens once)
 2. **Or use OpenAI embeddings** (no download):
    ```python
-   from semanticache import OpenAIEmbeddingBackend
+   from semanticache_py import OpenAIEmbeddingBackend
    cache = SemanticCache(embedding_backend=OpenAIEmbeddingBackend())
    ```
 
@@ -690,7 +706,7 @@ def ask(prompt):
 ### 2. Use persistent storage in production
 
 ```python
-from semanticache import SQLiteStorage
+from semanticache_py import SQLiteStorage
 
 cache = SemanticCache(
     storage=SQLiteStorage("/var/cache/my_app/semanticache.db")

@@ -4,9 +4,9 @@ Run:  pytest tests/ -v
 """
 
 import pytest
-from semanticache import SemanticCache, InMemoryStorage, SQLiteStorage
-from semanticache.exceptions import CacheMissError
-from semanticache.storage import _cosine_similarity
+from semanticache_py import SemanticCache, InMemoryStorage, SQLiteStorage
+from semanticache_py.exceptions import CacheMissError
+from semanticache_py.storage import _cosine_similarity
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +155,7 @@ def test_sqlite_storage_persistence(tmp_path):
     db = tmp_path / "test.db"
     storage = SQLiteStorage(str(db))
 
-    from semanticache.storage import CacheEntry
+    from semanticache_py.storage import CacheEntry
     entry = CacheEntry(prompt="hi", response="hello", embedding=[1.0, 0.0])
     storage.add(entry)
     assert len(storage) == 1
@@ -171,7 +171,7 @@ def test_sqlite_storage_persistence(tmp_path):
 def test_sqlite_clear(tmp_path):
     db = tmp_path / "test.db"
     storage = SQLiteStorage(str(db))
-    from semanticache.storage import CacheEntry
+    from semanticache_py.storage import CacheEntry
     storage.add(CacheEntry(prompt="x", response="y", embedding=[1.0, 0.0]))
     storage.clear()
     assert len(storage) == 0

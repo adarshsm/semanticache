@@ -31,7 +31,7 @@ class SemanticCache:
 
     Quick start
     -----------
-    >>> from semanticache import SemanticCache
+    >>> from semanticache_py import SemanticCache
     >>> cache = SemanticCache(threshold=0.92)
     >>>
     >>> @cache

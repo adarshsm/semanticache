@@ -1,7 +1,7 @@
 """
 SemantiCache benchmark script.
 
-Run this against your own repo after `pip install semanticache[local]`:
+Run this against your own repo after `pip install semanticache-py[local]`:
     python semanticache_benchmark.py
 
 It uses zero real API calls — a fake LLM tracks how many times it would
@@ -251,10 +251,10 @@ def run_benchmark(
 
 def main():
     try:
-        from semanticache import SemanticCache
+        from semanticache_py import SemanticCache
     except ImportError:
-        print("ERROR: semanticache not installed.")
-        print("  pip install semanticache[local]")
+        print("ERROR: semanticache-py not installed.")
+        print("  pip install semanticache-py[local]")
         raise SystemExit(1)
 
     thresholds = [0.85, 0.88, 0.90, 0.92, 0.95]
@@ -272,7 +272,8 @@ def main():
         print(f"Running threshold={threshold}...", end=" ", flush=True)
 
         def make_cache(t):
-            return SemanticCache(threshold=t, embedding="local", storage="memory")
+            # defaults are already local embeddings (all-MiniLM-L6-v2) + in-memory storage
+            return SemanticCache(threshold=t)
 
         r = run_benchmark(make_cache, threshold, verbose=False)
         results.append(r)

@@ -5,8 +5,8 @@ Requires:  pip install openai  and  OPENAI_API_KEY set.
 
 import os
 from openai import OpenAI
-from semanticache import SemanticCache
-from semanticache import OpenAIEmbeddingBackend, SQLiteStorage
+from semanticache_py import SemanticCache
+from semanticache_py import OpenAIEmbeddingBackend, SQLiteStorage
 
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 

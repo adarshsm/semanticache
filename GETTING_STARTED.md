@@ -31,7 +31,7 @@ All 13 tests should pass.
 ### 1. Basic decorator usage
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 cache = SemanticCache(threshold=0.92)
 
@@ -58,7 +58,7 @@ Create `my_app.py`:
 ```python
 import os
 from openai import OpenAI
-from semanticache import SemanticCache, OpenAIEmbeddingBackend, SQLiteStorage
+from semanticache_py import SemanticCache, OpenAIEmbeddingBackend, SQLiteStorage
 
 client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
 
@@ -91,7 +91,7 @@ python my_app.py
 ### 3. Manual control
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 cache = SemanticCache(threshold=0.90)
 
@@ -130,7 +130,7 @@ Start with 0.92 and adjust based on your hit rate and false positive rate.
 - Model: `all-MiniLM-L6-v2` (384 dimensions)
 
 ```python
-from semanticache import SemanticCache, SentenceTransformerBackend
+from semanticache_py import SemanticCache, SentenceTransformerBackend
 
 cache = SemanticCache(
     threshold=0.92,
@@ -144,7 +144,7 @@ cache = SemanticCache(
 - Model: `text-embedding-3-small` (1536 dimensions)
 
 ```python
-from semanticache import SemanticCache, OpenAIEmbeddingBackend
+from semanticache_py import SemanticCache, OpenAIEmbeddingBackend
 
 cache = SemanticCache(
     threshold=0.92,
@@ -163,7 +163,7 @@ cache = SemanticCache(
 - Good for: testing, short-lived scripts
 
 ```python
-from semanticache import SemanticCache, InMemoryStorage
+from semanticache_py import SemanticCache, InMemoryStorage
 
 cache = SemanticCache(storage=InMemoryStorage())
 ```
@@ -174,7 +174,7 @@ cache = SemanticCache(storage=InMemoryStorage())
 - Good for: production apps, long-running services
 
 ```python
-from semanticache import SemanticCache, SQLiteStorage
+from semanticache_py import SemanticCache, SQLiteStorage
 
 cache = SemanticCache(storage=SQLiteStorage("~/.cache/myapp.db"))
 ```
@@ -200,7 +200,7 @@ pip install openai
 
 Then:
 ```python
-from semanticache import OpenAIEmbeddingBackend
+from semanticache_py import OpenAIEmbeddingBackend
 cache = SemanticCache(embedding_backend=OpenAIEmbeddingBackend())
 ```
 
