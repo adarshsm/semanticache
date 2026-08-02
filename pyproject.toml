@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "semanticache"
+name = "semanticache-py"
 version = "0.1.0"
 description = "Semantic LLM response cache — cut API costs with embedding-based deduplication"
 readme = "README.md"
@@ -44,4 +44,4 @@ testpaths = ["tests"]
 addopts = "-v --tb=short"
 
 [tool.hatch.build.targets.wheel]
-packages = ["semanticache"]
+packages = ["semanticache_py"]

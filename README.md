@@ -1,11 +1,14 @@
 # SemantiCache
 
-**Cut your LLM API costs by 40–70% with semantic caching.**
+**Stop paying twice for the same question, asked differently.**
+
+On the included 60-query benchmark, SemantiCache avoids **47% of API calls at threshold
+0.85 with zero false positives** ([measured, not projected](BENCHMARKS.md)).
 
 Instead of only hitting the cache on exact prompt matches, SemantiCache uses sentence embeddings to recognize when two differently-worded questions mean the same thing—and returns the cached response without making another expensive API call.
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 cache = SemanticCache(threshold=0.92)
 
@@ -20,9 +23,11 @@ ask_llm("What's the capital of France?")
 ask_llm("Tell me the capital city of France")
 
 print(cache.stats)
-# CacheStats(hits=1, misses=1, hit_rate=0.50, total_llm_time=1.2s)
-# 💰 Estimated savings: $0.0004 this session
+# {'hits': 1, 'misses': 1, 'total_requests': 2, 'hit_rate': 0.5,
+#  'cached_entries': 1, 'total_llm_time_ms': 1203.4}
 ```
+
+(Those two phrasings score 0.924 cosine similarity — just above the 0.92 default.)
 
 ---
 
@@ -32,26 +37,29 @@ print(cache.stats)
 
 **The solution:** SemantiCache compares *meaning*, not strings. If two prompts have cosine similarity > 0.92 (configurable), serve from cache.
 
-**Real-world impact:** In production chatbots and Q&A systems, 40–70% of queries are semantic duplicates. See [BENCHMARKS.md](BENCHMARKS.md) for empirical data.
+**How much it helps** depends entirely on how repetitive your traffic is. On the included
+paraphrase benchmark it avoids 47% of calls; on a workload of long, genuinely unique
+prompts it would save close to nothing. See [BENCHMARKS.md](BENCHMARKS.md) for the full
+methodology, the raw numbers, and the cases where it fails.
 
 ---
 
 ## Installation
 
 ```bash
-pip install semanticache
+pip install semanticache-py
 ```
 
 **Optional backends:**
 ```bash
 # Local embeddings (no API key needed)
-pip install semanticache[local]
+pip install semanticache-py[local]
 
 # OpenAI embeddings
-pip install semanticache[openai]
+pip install semanticache-py[openai]
 
 # Everything
-pip install semanticache[all]
+pip install semanticache-py[all]
 ```
 
 ---
@@ -61,7 +69,7 @@ pip install semanticache[all]
 ### Basic usage (local embeddings)
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 cache = SemanticCache(
     threshold=0.92,  # Cosine similarity cutoff
@@ -129,7 +137,7 @@ Future: FAISS, Redis (see Roadmap)
 
 | Backend | Cost | Speed | Setup |
 |---------|------|-------|-------|
-| `local` (sentence-transformers) | Free | Fast | `pip install semanticache[local]` |
+| `local` (sentence-transformers) | Free | Fast | `pip install semanticache-py[local]` |
 | `openai` | ~$0.0001/1K tokens | Very fast | Requires API key |
 
 ---
@@ -137,7 +145,7 @@ Future: FAISS, Redis (see Roadmap)
 ## Monitoring
 
 ```python
-from semanticache import SemanticCache
+from semanticache_py import SemanticCache
 
 cache = SemanticCache(threshold=0.92)
 
@@ -160,40 +168,52 @@ print(cache.stats)
 
 ---
 
-## Real-World Benchmarks
+## Benchmarks
 
-We ran 1,000 realistic chatbot queries through SemantiCache with threshold=0.92:
+60 queries — 10 topics × 5 phrasings, plus 10 unrelated queries to catch false positives.
+Run `python benchmark.py` to reproduce; raw output is committed in
+[`benchmark_results.json`](benchmark_results.json).
 
-| Metric | Value |
-|--------|-------|
-| Cache hit rate | **61.2%** |
-| API calls saved | 612 / 1000 |
-| Cost (GPT-4o, $5/1M input tokens) | **$1.94** (vs $5.00 without cache) |
-| **Savings** | **$3.06 (61%)** |
-| False positive rate | 0.3% |
+| Threshold | Paraphrases caught | False positives | API calls avoided |
+|-----------|--------------------|-----------------|-------------------|
+| **0.85** | **70.0%** | **0 / 10** | **46.7%** |
+| 0.90 | 45.0% | 0 / 10 | 30.0% |
+| 0.92 (default) | 32.5% | 0 / 10 | 21.7% |
+| 0.95 | 12.5% | 0 / 10 | 8.3% |
 
-See [BENCHMARKS.md](BENCHMARKS.md) for full methodology and results across different thresholds.
+Unrelated queries never scored above **0.328** similarity against anything in the cache,
+while real paraphrases averaged **0.856** — a wide safety margin that suggests the 0.92
+default is stricter than it needs to be.
+
+See [BENCHMARKS.md](BENCHMARKS.md) for methodology, per-threshold detail, and the
+paraphrase types that are currently missed.
 
 ---
 
 ## Comparison to Alternatives
 
-| Feature | SemantiCache | GPTCache | Redis (exact match) |
+| | SemantiCache | GPTCache | Redis (exact match) |
 |---------|--------------|----------|---------------------|
 | Semantic matching | ✅ | ✅ | ❌ |
-| Zero external dependencies | ✅ | ❌ (requires Redis/vector DB) | ❌ |
-| Drop-in decorator API | ✅ | ❌ | ❌ |
-| Local embeddings (no API key) | ✅ | ❌ | N/A |
-| Production-ready | ✅ | ✅ | ✅ |
+| Local embeddings, no API key | ✅ | ✅ (ONNX / SentenceTransformers) | N/A |
+| Runs with no external service | ✅ | ✅ (SQLite + FAISS) | ❌ |
+| Required dependencies | none | many | Redis server |
+| Decorator-first API | ✅ | adapter / patching model | ❌ |
+| Size | ~18 KB, 5 modules | full framework | N/A |
+| Maturity | alpha, new | 8k★, battle-tested | industry standard |
+| Last release | active | 0.1.44 (Aug 2024) | active |
 
-**When to use SemantiCache:**
-- You want semantic caching without standing up Redis or a vector database
-- You need a simple decorator-based API
-- You're prototyping or building small-to-medium scale apps
+GPTCache is the more capable and far more proven library — it supports multi-modal
+caching, LangChain and llama_index integrations, and a range of vector stores. If you need
+those, use it.
 
-**When to use GPTCache:**
-- You already have Redis infrastructure
-- You need advanced features like multi-modal caching or LangChain integration
+**When SemantiCache might suit you better:**
+- You want one small dependency-free module you can read end to end, not a framework
+- A decorator over your existing LLM function is the whole integration you want
+- You'd rather track a project that is actively taking patches today
+
+**Honest caveat:** this library is new and alpha-stage. GPTCache has years of production
+use behind it. Choose accordingly.
 
 **When to use exact-match caching:**
 - Prompts are truly identical (rare in user-facing apps)
@@ -234,10 +254,10 @@ A: Not yet. Streaming support is on the roadmap. For now, only non-streaming cal
 A: Yes, but you'll need to wrap your chain's `run()` method manually for now. Native LangChain integration is planned.
 
 **Q: What's the performance overhead?**  
-A: Local embeddings add ~20–50ms per cache lookup. OpenAI embeddings add ~100–200ms. Both are negligible compared to LLM API latency (1–3 seconds).
+A: Local embeddings measured at 6ms p50 / 17ms p95 per lookup on an Apple-silicon Mac (see [BENCHMARKS.md](BENCHMARKS.md)); slower on CPU-constrained hosts. The OpenAI embedding backend adds a network round-trip and hasn't been benchmarked. Either way it's small next to LLM latency of 1–3 seconds.
 
 **Q: How much does this actually save in production?**  
-A: Depends on query diversity. For FAQ bots and customer support, 40–60% hit rates are typical. For creative writing or code generation (unique prompts), hit rates are lower (~10–20%).
+A: Entirely dependent on query diversity, and I don't have production deployments to cite yet — only the benchmark in this repo, which avoids 47% of calls at threshold 0.85 on a deliberately paraphrase-heavy dataset. Treat that as an upper-ish bound for repetitive FAQ-style traffic, and expect far less for creative writing or code generation where prompts are genuinely unique. Measure `cache.stats` on your own workload before relying on a number.
 
 **Q: Is the cache thread-safe?**  
 A: Yes. Both `memory` and `sqlite` storage backends use locks to prevent race conditions.
@@ -261,10 +281,10 @@ PRs welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 If you use SemantiCache in research or production, attribution appreciated:
 
 ```bibtex
-@software{semanticache2024,
+@software{semanticache2026,
   author = {Adarsh SM},
   title = {SemantiCache: Semantic LLM Response Caching},
-  year = {2024},
+  year = {2026},
   url = {https://github.com/adarshsm/semanticache}
 }
 ```

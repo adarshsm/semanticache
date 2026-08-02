@@ -5,7 +5,7 @@ Requires:  pip install anthropic  and  ANTHROPIC_API_KEY set.
 
 import os
 from anthropic import Anthropic
-from semanticache import SemanticCache, SQLiteStorage
+from semanticache_py import SemanticCache, SQLiteStorage
 
 client = Anthropic(api_key=os.environ.get("ANTHROPIC_API_KEY"))
 

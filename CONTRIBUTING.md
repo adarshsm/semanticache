@@ -20,7 +20,7 @@ pytest tests/ -v
 
 With coverage:
 ```bash
-pytest tests/ --cov=semanticache --cov-report=html
+pytest tests/ --cov=semanticache_py --cov-report=html
 open htmlcov/index.html
 ```
 
