@@ -175,3 +175,50 @@ def test_sqlite_clear(tmp_path):
     storage.add(CacheEntry(prompt="x", response="y", embedding=[1.0, 0.0]))
     storage.clear()
     assert len(storage) == 0
+
+
+# ---------------------------------------------------------------------------
+# Regression tests
+# ---------------------------------------------------------------------------
+
+def test_cosine_rejects_dimension_mismatch():
+    """Mixing embedding backends must fail loudly, not silently look similar."""
+    with pytest.raises(ValueError, match="dimension mismatch"):
+        _cosine_similarity([1.0, 0.0, 0.0], [1.0, 0.0, 0.0, 0.0, 0.0])
+
+
+def test_switching_backend_raises_instead_of_wrong_answer(cache):
+    cache.store("What is Python?", "Python answer.")
+
+    class OtherDimEmbedder:
+        def embed(self, text):
+            return [1.0, 0.0, 0.0, 0.0]
+
+    cache._embedder = OtherDimEmbedder()
+    with pytest.raises(ValueError, match="dimension mismatch"):
+        cache.lookup("What is Python?")
+
+
+def test_decorator_does_not_serve_cached_value_for_other_args():
+    c = SemanticCache(threshold=0.90, embedding_backend=FakeEmbedder())
+
+    @c
+    def ask(prompt, model):
+        return f"{model}: {prompt}"
+
+    assert ask("What is Python?", "gpt-4") == "gpt-4: What is Python?"
+    # Same prompt, different model -> must not return the gpt-4 answer
+    assert ask("What is Python?", "gpt-3") == "gpt-3: What is Python?"
+
+
+def test_get_or_call_embeds_prompt_once():
+    class CountingEmbedder(FakeEmbedder):
+        calls = 0
+
+        def embed(self, text):
+            CountingEmbedder.calls += 1
+            return super().embed(text)
+
+    c = SemanticCache(threshold=0.90, embedding_backend=CountingEmbedder())
+    c.get_or_call("What is Python?", lambda p: "answer")
+    assert CountingEmbedder.calls == 1  # was 2: one for lookup, one for store

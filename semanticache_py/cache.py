@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import functools
 import time
-from typing import Any, Callable, Optional, Tuple
+from typing import Any, Callable, List, Optional, Tuple
 
 from .embeddings import EmbeddingBackend, SentenceTransformerBackend
 from .exceptions import CacheMissError
@@ -77,6 +77,9 @@ class SemanticCache:
         CacheMissError if no sufficiently similar entry exists.
         """
         embedding = self._embedder.embed(prompt)
+        return self._lookup(embedding)
+
+    def _lookup(self, embedding: List[float]) -> Tuple[str, float]:
         result = self._storage.find_nearest(embedding, self.threshold)
         if result is None:
             self._misses += 1
@@ -87,14 +90,23 @@ class SemanticCache:
 
     def store(self, prompt: str, response: str, metadata: dict | None = None) -> None:
         """Store a new (prompt, response) pair in the cache."""
-        embedding = self._embedder.embed(prompt)
-        entry = CacheEntry(
-            prompt=prompt,
-            response=response,
-            embedding=embedding,
-            metadata=metadata or {},
+        self._store(self._embedder.embed(prompt), prompt, response, metadata)
+
+    def _store(
+        self,
+        embedding: List[float],
+        prompt: str,
+        response: str,
+        metadata: dict | None = None,
+    ) -> None:
+        self._storage.add(
+            CacheEntry(
+                prompt=prompt,
+                response=response,
+                embedding=embedding,
+                metadata=metadata or {},
+            )
         )
-        self._storage.add(entry)
 
     def get_or_call(self, prompt: str, fn: Callable[[str], str]) -> str:
         """
@@ -105,14 +117,15 @@ class SemanticCache:
         -------
         >>> result = cache.get_or_call("What is Python?", my_llm)
         """
+        embedding = self._embedder.embed(prompt)  # embedded once, reused on miss
         try:
-            response, _ = self.lookup(prompt)
+            response, _ = self._lookup(embedding)
             return response
         except CacheMissError:
             t0 = time.perf_counter()
             response = fn(prompt)
             self._total_llm_ms += (time.perf_counter() - t0) * 1000
-            self.store(prompt, response)
+            self._store(embedding, prompt, response)
             return response
 
     def clear(self) -> None:
@@ -135,7 +148,11 @@ class SemanticCache:
         """
         @functools.wraps(fn)
         def wrapper(prompt: str, *args: Any, **kwargs: Any) -> str:
-            return self.get_or_call(prompt, lambda p: fn(p, *args, **kwargs))
+            # Only the prompt is part of the key, so extra args would collide and
+            # return a wrong cached value. Bypass the cache rather than risk that.
+            if args or kwargs:
+                return fn(prompt, *args, **kwargs)
+            return self.get_or_call(prompt, fn)
         return wrapper
 
     # ------------------------------------------------------------------

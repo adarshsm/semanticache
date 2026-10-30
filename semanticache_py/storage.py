@@ -24,6 +24,14 @@ class CacheEntry:
 
 
 def _cosine_similarity(a: List[float], b: List[float]) -> float:
+    if len(a) != len(b):
+        # zip() would silently truncate and return a plausible-looking score for
+        # vectors from different models (e.g. 384-dim MiniLM vs 1536-dim OpenAI).
+        raise ValueError(
+            f"embedding dimension mismatch: {len(a)} vs {len(b)}. "
+            "The cached entries were built with a different embedding backend; "
+            "use a fresh storage backend."
+        )
     dot = sum(x * y for x, y in zip(a, b))
     mag_a = math.sqrt(sum(x * x for x in a))
     mag_b = math.sqrt(sum(x * x for x in b))
